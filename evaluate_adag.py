@@ -35,10 +35,11 @@ def add_data_args(p):
 
 
 def add_model_args(p):
-    p.add_argument("--n_heads", type=int, default=1, help="attention heads r")
-    p.add_argument("--dk", type=int, default=20, help="query/key width k")
-    p.add_argument("--n_layers", type=int, default=35, help="attention layers L")
-    p.add_argument("--n", type=int, default=1000, help="samples per domain the model was trained with")
+    p.add_argument("--n_heads", type=int, default=None, help="attention heads r (default: read from the checkpoint)")
+    p.add_argument("--dk", type=int, default=None, help="query/key width k (default: read from the checkpoint)")
+    p.add_argument("--n_layers", type=int, default=None, help="attention layers L (default: read from the checkpoint)")
+    p.add_argument("--n", type=int, default=None, help="samples per domain the model was trained with "
+                                                       "(default: read from the checkpoint)")
 
 
 def evaluate(model, shard, test_idx, n, batch_size=100, w_threshold=0.3, n_available=None):
@@ -75,12 +76,13 @@ def main():
     a = p.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = ADAG.from_checkpoint(a.ckpt, a.n_heads, a.dk, a.n_layers, a.d, a.n, device=device)
+    a.n = model.n
     path = shard_path(a.data_root, a.level, a.graph_type, a.s0, a.d, a.M, a.data_seed)
     shard = Shard(path, n=a.n, device=device, noise_seed=a.noise_seed)
     _, test = shard.split(a.n_test)
-    model = ADAG.from_checkpoint(a.ckpt, a.n_heads, a.dk, a.n_layers, a.d, a.n, device=device)
-    print(f">> {shard}\n>> {os.path.basename(a.ckpt)} on {device}  test domains={len(test)}  "
-          f"threshold={a.w_threshold}")
+    print(f">> {shard}\n>> {os.path.basename(a.ckpt)} (L={model.n_layers}, k={model.dk}, r={model.n_heads}, "
+          f"d={model.d}, n={model.n}) on {device}  test domains={len(test)}  threshold={a.w_threshold}")
 
     rows, A_all, wall = evaluate(model, shard, test, a.n, a.batch_size, a.w_threshold, a.resample_to_n)
     summ = summarize(rows)

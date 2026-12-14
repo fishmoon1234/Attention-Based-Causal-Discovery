@@ -125,7 +125,7 @@ def main():
                 raise SystemExit("--ckpt is required for method adag")
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
             gshard = Shard(path, n=a.n, device=device, noise_seed=a.noise_seed)
-            model = ADAG.from_checkpoint(a.ckpt, a.n_heads, a.dk, a.n_layers, a.d, a.n, device=device)
+            model = ADAG.from_checkpoint(a.ckpt, d=a.d, n=a.n, device=device)       # sizes are read from the file
             rows, W_est, wall = evaluate(model, gshard, test, a.n, 100, a.w_threshold)
             rt = np.full(len(test), wall / len(test))
         else:
