@@ -24,7 +24,7 @@ It provides the model, the augmented-Lagrangian trainer, data generation for the
 multi-domain settings of the paper, zero-shot evaluation, a baseline comparison, and a
 ready-to-run demo with a trained `d = 5` model. An optional supervised trainer is also
 provided. Trained checkpoints are released on Hugging Face at
-[fishmoon1234/Attention-Based-DAG-Learning](https://huggingface.co/fishmoon1234/Attention-Based-DAG-Learning).
+[naiyuy/ADAG](https://huggingface.co/naiyuy/ADAG).
 
 ## Contents
 
@@ -228,7 +228,7 @@ with the same data pipeline, checkpoint names and evaluation as above.
 ## Evaluating a trained model
 
 Trained ADAG checkpoints are available on Hugging Face:
-[huggingface.co/fishmoon1234/Attention-Based-DAG-Learning](https://huggingface.co/fishmoon1234/Attention-Based-DAG-Learning)
+[huggingface.co/naiyuy/ADAG](https://huggingface.co/naiyuy/ADAG)
 — one model for each synthetic setting (heterogeneous, order-consistent and general data,
 ER1 / ER2 / ER4 graphs, `d` = 5, 10, 20, 50, `n = 100`) and two models for any DAG on 5
 variables (`n = 1000` and `n = 100`). The demo checkpoint in `demo/checkpoints/` is one of
@@ -303,4 +303,4 @@ probabilities cut at 0.5). `--limit K` tries the first `K` test domains.
 ```
 
 Code: [github.com/naiyuyin/ADAG](https://github.com/naiyuyin/ADAG) ·
-Checkpoints: [huggingface.co/fishmoon1234/Attention-Based-DAG-Learning](https://huggingface.co/fishmoon1234/Attention-Based-DAG-Learning)
+Checkpoints: [huggingface.co/naiyuy/ADAG](https://huggingface.co/naiyuy/ADAG)
