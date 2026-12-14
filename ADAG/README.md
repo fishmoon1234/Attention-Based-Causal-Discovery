@@ -23,7 +23,7 @@ This repository contains the reference implementation of
 It provides the model, the augmented-Lagrangian trainer, data generation for the three
 multi-domain settings of the paper, zero-shot evaluation, a baseline comparison, and a
 ready-to-run demo with a trained `d = 5` model. An optional supervised trainer is also
-provided. The checkpoints used in the paper are released on Hugging Face at
+provided. Trained checkpoints are released on Hugging Face at
 [fishmoon1234/Attention-Based-DAG-Learning](https://huggingface.co/fishmoon1234/Attention-Based-DAG-Learning).
 
 ## Contents
@@ -87,8 +87,8 @@ python evaluate_adag.py --ckpt demo/checkpoints/adag_d5_n1000.ckpt \
 
 `demo/` ships a trained ADAG model and a dataset to evaluate it on:
 
-* `demo/checkpoints/adag_d5_n1000.ckpt` (6.8 MB): a trained ADAG model (`r = 1` head,
-  `k = 20`, `L = 35` layers) for `d = 5` variables and `n = 1000` samples per domain.
+* `demo/checkpoints/adag_d5_n1000.ckpt` (27 MB): a trained ADAG model for any DAG on
+  `d = 5` variables, with `n = 1000` samples per domain.
 * `demo/data/hetero/ER1_d5_M101000_seed42/` (1.8 MB): 101 000 heterogeneous domains
   (one ER1 DAG on 5 nodes, edge weights re-drawn per domain), of which the last 1000 are
   the held-out test domains.
@@ -99,9 +99,9 @@ python evaluate_adag.py --ckpt demo/checkpoints/adag_d5_n1000.ckpt \
 
 | Method | SHD ↓ | Edges (5 true) | F1 ↑ | Time / domain ↓ |
 |---|---|---|---|---|
-| **ADAG** | **0.015 ± 0.137** | **5.00 ± 0.12** | **0.998 ± 0.017** | **1.15 ms** |
-| NOTEARS | 0.103 ± 0.500 | 5.01 ± 0.14 | 0.986 ± 0.068 | 271.30 ms |
-| DAGMA | 0.039 ± 0.292 | 5.01 ± 0.11 | 0.994 ± 0.041 | 954.19 ms |
+| **ADAG** | **0.001 ± 0.032** | **5.00 ± 0.03** | **1.000 ± 0.003** | **0.94 ms** |
+| NOTEARS | 0.103 ± 0.500 | 5.01 ± 0.14 | 0.986 ± 0.068 | 152.37 ms |
+| DAGMA | 0.039 ± 0.292 | 5.01 ± 0.11 | 0.994 ± 0.041 | 571.50 ms |
 
 ADAG's time is one batched forward pass on an RTX 5090; the baselines' time is a single
 CPU core per domain. `run_baselines.py` regenerates these numbers (plus the relative
@@ -210,8 +210,8 @@ with the same data pipeline, checkpoint names and evaluation as above.
 
 ### Practical notes
 
-* Defaults are the paper's: `--n_heads 1 --dk 20 --n_layers 35 --batch_size 100`, Adam
-  with weight decay `1e-6`. Per-epoch monitoring uses the first `--eval_train_domains`
+* Defaults: `--n_heads 1 --dk 20 --batch_size 100`, Adam with weight decay `1e-6`; the
+  number of attention layers is `--n_layers`. Per-epoch monitoring uses the first `--eval_train_domains`
   (1000) training domains and all test domains.
 * From a random initialisation the first epochs show very large $h(A)$ and
   reconstruction values (the untrained attention output is far from a sparse DAG); they
@@ -227,11 +227,32 @@ with the same data pipeline, checkpoint names and evaluation as above.
 
 ## Evaluating a trained model
 
-The ADAG checkpoints evaluated in the paper are available on Hugging Face:
-[huggingface.co/fishmoon1234/Attention-Based-DAG-Learning](https://huggingface.co/fishmoon1234/Attention-Based-DAG-Learning).
-Each is a plain `state_dict` of the `ADAG` class and is evaluated with the command below,
-with `--d --n --n_layers --dk --n_heads` set to the values the checkpoint was trained with.
-The demo checkpoint in `demo/checkpoints/` is one of them.
+Trained ADAG checkpoints are available on Hugging Face:
+[huggingface.co/fishmoon1234/Attention-Based-DAG-Learning](https://huggingface.co/fishmoon1234/Attention-Based-DAG-Learning)
+— one model for each synthetic setting (heterogeneous, order-consistent and general data,
+ER1 / ER2 / ER4 graphs, `d` = 5, 10, 20, 50, `n = 100`) and two models for any DAG on 5
+variables (`n = 1000` and `n = 100`). The demo checkpoint in `demo/checkpoints/` is one of
+them (`adag_allgraphs_d5_n1000.ckpt`).
+
+**Each trained model works only on its own data domain**: the `d` and `n` it was trained
+with, linear Gaussian SEMs with the same weight range, and
+
+* a `hetero` model only for the one shared DAG of its dataset (same numbering of the variables),
+* an `orderconsist` model only for the shared causal order of its dataset,
+* a `general` model for new random graphs of the same size and edge density,
+* the 5-variable models for any DAG on 5 variables.
+
+The Hugging Face repository therefore ships, next to every checkpoint, the held-out domains
+of its dataset and two scripts (`example_synthetic.py`, `example_d5.py`) that load and
+score each model. In this repository a checkpoint is loaded with
+
+```python
+from adag import load_model
+model = load_model("adag_general_ER1_d10_n100.ckpt")      # every size is read from the file
+W = model.estimate(X)                                     # X: [batch, d, n]  ->  W: [batch, d, d]
+```
+
+and evaluated on a dataset written by `generate_data.py` with
 
 ```bash
 python evaluate_adag.py --ckpt checkpoints/<name>.ckpt \
@@ -240,8 +261,9 @@ python evaluate_adag.py --ckpt checkpoints/<name>.ckpt \
 
 Applies the model once to each of the held-out domains and reports, per domain and on
 average, SHD, number of edges, precision, recall, F1, AUROC and the relative error of the
-weights, at the standard threshold $`|w| \geq 0.3`$ (`--w_threshold`). The architecture flags
-must match the checkpoint. Outputs: `A_est_*.npy` (raw estimates), `metrics_*.csv`,
+weights, at the standard threshold $`|w| \geq 0.3`$ (`--w_threshold`). The architecture
+(layers, width, heads, `n`) is read from the checkpoint; `--d` and the data arguments must
+describe the data the model was trained for. Outputs: `A_est_*.npy` (raw estimates), `metrics_*.csv`,
 `summary_*.json`.
 
 ## Baselines
@@ -262,7 +284,8 @@ probabilities cut at 0.5). `--limit K` tries the first `K` test domains.
   `(x_hat, A)` with `x_hat = A x`. `A[i, j]` is the weight of `j → i`; every script
   converts to the NOTEARS / DAGMA convention $`W = A^{\top}`$ ($`W_{ij} \neq 0 \Leftrightarrow i \to j`$) before
   comparing with the ground truth. `ADAG.estimate(x)` returns `W` directly.
-* Checkpoints are plain `state_dict`s loadable with `ADAG.from_checkpoint`. Parameters are
+* Checkpoints are plain `state_dict`s loadable with `adag.load_model(path)` (or
+  `ADAG.from_checkpoint(path)`), which reads every size from the file. Parameters are
   `fcq` / `fck` (query / key maps), `fcn` (layer norms) and `fcpx` (a per-head output
   projection registered for checkpoint compatibility; not applied in the forward pass).
 * Datasets are reproducible from their `manifest.json`; `Shard(path, n).batch(idx)` returns

@@ -24,7 +24,7 @@ def add_data_args(p):
 
 
 def add_model_args(p):
-    g = p.add_argument_group("model (paper defaults: r=1, k=20, L=35)")
+    g = p.add_argument_group("model")
     g.add_argument("--n_heads", type=int, default=1, help="attention heads r")
     g.add_argument("--dk", type=int, default=20, help="query/key width k")
     g.add_argument("--n_layers", type=int, default=35, help="attention layers L")
